@@ -1,6 +1,6 @@
-This fix resolves an architecture incompatibility in VoodooI2CHID w/ multi-I2C HID devices, applicable to any laptops with I2CHID devices for the trackpad and touchscreen.
+This fix resolves an architecture incompatibility in VoodooI2CHID applicable to laptops with multiple I2C-HID devices (e.g. trackpad and touchscreen).
 
-### Background
+## Background
 
 VoodooI2CHID comes with multiple types of IOKit personalities or drivers (e.g. Generic Mouse, Precision Touchpad, Stylus, Touchscreen, etc). These drivers attach to a device based on a IOProbeScore property for each event driver in the kext's Info.plist, which sets the priority score for ordering which IOKit personalities attach to I2C-HID devices first. The precision trackpad event driver can be configured to attach first before any other event drivers, enabling multi-touch gestures on the trackpad by default.
 
@@ -8,9 +8,35 @@ This works fine when addressing a single I2C-HID device like a trackpad, as the 
 
 The workaround is to edit the Info.plist for the VoodooI2CHID kext to force specific drivers to match specific devices based on their product and vendor IDs. By default, most event drivers' `IOPropertyMatch` keys specify the event driver to attach to any device using the I2C transport, but they can also be configured to match only a specific device by matching against it's specific product ID or vendor ID. This only allows for a match for a single device, but for multiple devices you can use the `IOPCIMatch` key instead.
 
-### Gathering device info
+## Gathering device info
 
-#### macOS Instructions
+### Windows Instructions
+
+#### Finding device identifiers
+
+If you're unfamiliar with what I2C HID devices your system has, you'll want to follow these instructions first, and then proceed with the macOS instructions.
+
+First open Device Manager and look for any `I2C HID Device` entries under 'Human Interface Devices'. For each entry, right click on it and select 'properties'. Then navigate to the 'Details' tab and select the 'Hardware Ids' property from the dropdown:
+
+I2C HID Device | Associated I2C Device
+--- | ---
+![screenshot-0](https://user-images.githubusercontent.com/32466081/210290786-a9df1199-96d3-411d-8d15-b7b1c110474d.png) | ![screenshot-1](https://user-images.githubusercontent.com/32466081/210291005-d670b023-0d1a-42ac-977c-4b048f00dae0.png)
+
+^ Here we see the identifier `ELAN1207` is associated with the trackpad, which we can verify by repeating the same step with the trackpad device.
+
+You'll need to repeat this step checking other devices for identifying the remaining I2C HID devices, though they are usually listed as trackpad or touchscreen devices. Look for any `HID-compliant trackpad` or `HID-compliant touchscreen` entries first.
+
+For this example, repeating this step yields the following information:
+
+(Device) | Identifier
+--- | ---
+Trackpad | `ELAN1207`
+Touchscreen - Primary Display | `ELAN9008`
+Touchscreen - Screenpad Plus | `ELAN9009`
+
+### macOS Instructions
+
+#### Finding product and vendor ids
 
 You'll first need to grab your devices' product and vendor ids by running the below command in Terminal:
 
@@ -45,7 +71,9 @@ $ ioreg -rxn IOHIDInterface -k "VoodooI2CServices Supported" -t | grep -E 'IOACP
 ```
 ^ This output also shows which event drivers and interfaces are attached to each device. You can use this command again later to double-check that the correct event drivers are being attached to the correct devices.
 
-You may also wish to find the devices' names or identifiers, useful for identifying which device is which. Use the device's ACPI name (e.g. `ETPD`, `TPL0`, `TPL1`) from the previous command's output to run the following command:
+#### Checking device identifiers
+
+You may also wish to verify the devices' identifiers for identifying which device is which. Use the device's ACPI name (e.g. `ETPD`, `TPL0`, `TPL1`) from the previous command's output to run the following command:
 ```sh
 ioreg -rxn <name> -k i2cAddress -d1 | grep IOName | cut -d "=" -f2
 ```
@@ -60,12 +88,7 @@ $ ioreg -rxn TPL0 -k i2cAddress -d1 | grep IOName | cut -d "=" -f2
 >>> "ELAN9009"
 ```
 
-#### Windows Instructions
-
-
-### Modifying VoodooI2CHID Info.plist
-
-We now have the following information for each of our I2C devices:
+For this example, we now have the following information for each of our I2C devices:
 
 (Device) | Identifier | ACPI Path | Vendor ID (VID) | Product ID (PID)
 --- | --- | --- | --- | ---
@@ -73,9 +96,13 @@ Trackpad | `ELAN1207` | `\_SB.PCI0.I2C1.ETPD` | `04F3` | `310E`
 Touchscreen - Primary Display | `ELAN9008` | `\_SB.PCI0.I2C0.TPL1` | `04F3` | `2B6A`
 Touchscreen - Screenpad Plus | `ELAN9009` | `\_SB.PCI0.I2C3.TPL0` | `04F3` | `29DE`
 
+Once you have the vendor and product id for each device, proceed with the next step.
+
+## Modifying VoodooI2CHID Info.plist
+
 For each event driver of interest, you'll want to make either of the two changes below. In our example for the Zenbook Duo, we use both the `IOPropertyMatch` and `IOPCIMatch` keys to match against a single device and multiple devices respectively.
 
-#### Single Device
+### Single Device
 
 In the case of the trackpad device in our example, we use the `ProductId` key under `IOPropertyMatch` to specify our trackpad's product id. You'll want to convert the hex form of the product id to decimal (e.g. `310E` -> 12545) and apply the below changes:
 
@@ -96,7 +123,7 @@ In the case of the trackpad device in our example, we use the `ProductId` key un
 309      | <\dict> -->
 ```
 
-#### Multiple devices
+### Multiple devices
 
 In the case of the touchscreen devices in our example, we use the `IOPCIMatch` key with values separated by `&amp;`:
 
