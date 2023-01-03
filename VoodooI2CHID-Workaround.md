@@ -125,7 +125,7 @@ In the case of the trackpad device in our example, we use the `ProductId` key un
 
 ### Multiple devices
 
-In the case of the touchscreen devices in our example, we use the `IOPCIMatch` key for multiple values:
+In the case of the touchscreen devices in our example, we use the `IOPCIMatch` key for multiple values. The structure for each value is `0x<product-id><vendor id>` (e.g. PID=`2C56` and VID=`04f3` -> `0x2C5604f3`), where each consecutive value is joined by `&amp;`. You'll want to combine these values for all appropriate devices and apply the below changes:
 
 ```xml
 <!-- VoodooI2CHID.kext/Contents/Info.plist
@@ -139,7 +139,6 @@ In the case of the touchscreen devices in our example, we use the `IOPCIMatch` k
 <!-- PID=2C56,2C23   ^^^^           ^^^^          -->
 <!-- VID=04f3            ^^^^           ^^^^      -->
 ```
-^ Note that the structure for each value is `0x PID VID` (e.g. `0x 2C56 04f3`, but don't use spaces), and each value is joined by `&amp;`.
 
 You may want to also remove any existing `IOPropertyMatch` keys if they exist:
 ```xml
