@@ -125,7 +125,7 @@ In the case of the trackpad device in our example, we use the `ProductId` key un
 
 ### Multiple devices
 
-In the case of the touchscreen devices in our example, we use the `IOPCIMatch` key with values separated by `&amp;`:
+In the case of the touchscreen devices in our example, we use the `IOPCIMatch` key for multiple values:
 
 ```xml
 <!-- VoodooI2CHID.kext/Contents/Info.plist
@@ -139,7 +139,9 @@ In the case of the touchscreen devices in our example, we use the `IOPCIMatch` k
 <!-- PID=2C56,2C23   ^^^^           ^^^^          -->
 <!-- VID=04f3            ^^^^           ^^^^      -->
 ```
-^ You may want to also remove any existing `IOPropertyMatch` keys if they exist:
+^ Note that the structure for each value is `0x PID VID` (e.g. `0x 2C56 04f3`, but don't use spaces), and each value is joined by `&amp;`.
+
+You may want to also remove any existing `IOPropertyMatch` keys if they exist:
 ```xml
 <!-- VoodooI2CHID.kext/Contents/Info.plist
 ... Root > IOKitPersonalities > VoodooI2CHIDDevice Touchscreen HID Event Driver
