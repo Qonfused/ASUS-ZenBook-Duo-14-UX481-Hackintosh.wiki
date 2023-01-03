@@ -1,0 +1,128 @@
+This fix resolves an architecture incompatibility in VoodooI2CHID w/ multi-I2C HID devices, applicable to any laptops with I2CHID devices for the trackpad and touchscreen.
+
+### Background
+
+VoodooI2CHID comes with multiple types of IOKit personalities or drivers (e.g. Generic Mouse, Precision Touchpad, Stylus, Touchscreen, etc). These drivers attach to a device based on a IOProbeScore property for each event driver in the kext's Info.plist, which sets the priority score for ordering which IOKit personalities attach to I2C-HID devices first. The precision trackpad event driver can be configured to attach first before any other event drivers, enabling multi-touch gestures on the trackpad by default.
+
+This works fine when addressing a single I2C-HID device like a trackpad, as the precision touchpad event driver can attach first using a higher IOProbeScore. But when dealing with additional I2C-HID devices like touchscreen, there exists no explicit control of which event drivers attach to which devices. Overriding priority with a higher IOProbeScore cannot configure which event drivers attach to which devices as changes are applied equally. This can cause issues as the touchscreen event driver is prevented from attaching to the touchscreen device before the touchpad HID event driver takes hold, and vice versa for the trackpad.
+
+The workaround is to edit the Info.plist for the VoodooI2CHID kext to force specific drivers to match specific devices based on their product and vendor IDs. By default, most event drivers' `IOPropertyMatch` keys specify the event driver to attach to any device using the I2C transport, but they can also be configured to match only a specific device by matching against it's specific product ID or vendor ID. This only allows for a match for a single device, but for multiple devices you can use the `IOPCIMatch` key instead.
+
+### Gathering device info
+
+#### macOS Instructions
+
+You'll first need to grab your devices' product and vendor ids by running the below command in Terminal:
+
+```bash
+ioreg -rxn IOHIDInterface -k "VoodooI2CServices Supported" -t | grep -E 'IOACPIPlatformDevice|IOPCIDevice|VoodooI2CDeviceNub|VendorID|ProductID|HIDEventDriver  <class VoodooI2C|Interface  <class VoodooI2C' | cut -d "<" -f1
+```
+
+Example output:
+```bash
+$ ioreg -rxn IOHIDInterface -k "VoodooI2CServices Supported" -t | grep -E 'IOACPIPlatformDevice|IOPCIDevice|VoodooI2CDeviceNub|VendorID|ProductID|HIDEventDriver  <class VoodooI2C|Interface  <class VoodooI2C' | cut -d "<" -f1
+>>>      +-o PCI0@0  
+>>>          +-o I2C0@15  
+>>>                  +-o TPL1  
+>>>                        |   "VendorID" = 0x4f3
+>>>                        |   "ProductID" = 0x2b6a
+>>>                        +-o VoodooI2CTouchscreenHIDEventDriver  
+>>>                          +-o VoodooI2CMultitouchInterface  
+>>>      +-o PCI0@0  
+>>>          +-o I2C1@15,1  
+>>>                  +-o ETPD  
+>>>                        |   "VendorID" = 0x4f3
+>>>                        |   "ProductID" = 0x310e
+>>>                        +-o VoodooI2CPrecisionTouchpadHIDEventDriver  
+>>>                          +-o VoodooI2CMultitouchInterface  
+>>>      +-o PCI0@0  
+>>>          +-o I2C3@15,3  
+>>>                  +-o TPL0  
+>>>                        |   "VendorID" = 0x4f3
+>>>                        |   "ProductID" = 0x29de
+>>>                        +-o VoodooI2CTouchscreenHIDEventDriver  
+>>>                          +-o VoodooI2CMultitouchInterface
+```
+^ This output also shows which event drivers and interfaces are attached to each device. You can use this command again later to double-check that the correct event drivers are being attached to the correct devices.
+
+You may also wish to find the devices' names or identifiers, useful for identifying which device is which. Use the device's ACPI name (e.g. `ETPD`, `TPL0`, `TPL1`) from the previous command's output to run the following command:
+```sh
+ioreg -rxn <name> -k i2cAddress -d1 | grep IOName | cut -d "=" -f2
+```
+Example output:
+
+```sh
+$ ioreg -rxn ETPD -k i2cAddress -d1 | grep IOName | cut -d "=" -f2 
+>>> "ELAN1207"
+$ ioreg -rxn TPL1 -k i2cAddress -d1 | grep IOName | cut -d "=" -f2 
+>>> "ELAN9008"
+$ ioreg -rxn TPL0 -k i2cAddress -d1 | grep IOName | cut -d "=" -f2 
+>>> "ELAN9009"
+```
+
+#### Windows Instructions
+
+
+### Modifying VoodooI2CHID Info.plist
+
+We now have the following information for each of our I2C devices:
+
+(Device) | Identifier | ACPI Path | Vendor ID (VID) | Product ID (PID)
+--- | --- | --- | --- | ---
+Trackpad | `ELAN1207` | `\_SB.PCI0.I2C1.ETPD` | `04F3` | `310E`
+Touchscreen - Primary Display | `ELAN9008` | `\_SB.PCI0.I2C0.TPL1` | `04F3` | `2B6A`
+Touchscreen - Screenpad Plus | `ELAN9009` | `\_SB.PCI0.I2C3.TPL0` | `04F3` | `29DE`
+
+For each event driver of interest, you'll want to make either of the two changes below. In our example for the Zenbook Duo, we use both the `IOPropertyMatch` and `IOPCIMatch` keys to match against a single device and multiple devices respectively.
+
+#### Single Device
+
+In the case of the trackpad device in our example, we use the `ProductId` key under `IOPropertyMatch` to specify our trackpad's product id. You'll want to convert the hex form of the product id to decimal (e.g. `310E` -> 12545) and apply the below changes:
+
+```xml
+<!-- VoodooI2CHID.kext/Contents/Info.plist
+... Root > IOKitPersonalities > VoodooI2CHIDDevice Precision Touchpad HID Event Driver
+301      | <key>IOClass</key>
+302      | <string>VoodooI2CPrecisionTouchpadHIDEventDriver</string>
+303      | <key>IOProbeScore</key>
+304      | <integer>300</integer>
+305      | <key>IOPropertyMatch</key>
+306      | <dict> -->
+[-] 307  | <key>Transport</key>
+[-] 308  | <string>I2C</string>
+[+] 307  | <key>ProductID</key>
+[+] 308  | <integer>12545</integer>
+<!-- VID=3101       ^^^^^ (base 10 form)
+309      | <\dict> -->
+```
+
+#### Multiple devices
+
+In the case of the touchscreen devices in our example, we use the `IOPCIMatch` key with values separated by `&amp;`:
+
+```xml
+<!-- VoodooI2CHID.kext/Contents/Info.plist
+... Root > IOKitPersonalities > VoodooI2CHIDDevice Touchscreen HID Event Driver
+354      | <key>IOClass</key>
+355      | <string>VoodooI2CTouchscreenHIDEventDriver</string>
+356      | <key>IOProbeScore</key>
+357      | <integer>400</integer> -->
+[+] 358  | <key>IOPCIMatch</key>
+[+] 359  | <string>0x2C5604f3&amp;0x2C2304f3</string>
+<!-- PID=2C56,2C23   ^^^^           ^^^^          -->
+<!-- VID=04f3            ^^^^           ^^^^      -->
+```
+^ You may want to also remove any existing `IOPropertyMatch` keys if they exist:
+```xml
+<!-- VoodooI2CHID.kext/Contents/Info.plist
+... Root > IOKitPersonalities > VoodooI2CHIDDevice Touchscreen HID Event Driver
+354      | <key>IOClass</key>
+355      | <string>VoodooI2CTouchscreenHIDEventDriver</string>
+356      | <key>IOProbeScore</key>
+357      | <integer>300</integer> -->
+[-] 358  | <key>IOPropertyMatch</key>
+[-] 359  | <dict>
+[-] 360  | <key>Transport</key>
+[-] 361  | <string>I2C</string>
+[-] 362  | </dict>
+```
