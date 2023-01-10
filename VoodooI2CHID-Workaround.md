@@ -154,3 +154,9 @@ You may want to also remove any existing `IOPropertyMatch` keys if they exist:
 [-] 361  | <string>I2C</string>
 [-] 362  | </dict>
 ```
+
+## Resources
+
+- Refer to [VoodooI2C#474 comment](https://github.com/VoodooI2C/VoodooI2C/issues/474#issuecomment-966665616) from [gvkt](https://github.com/gvkt) and [VoodooI2CHID#PR-59[https://github.com/VoodooI2C/VoodooI2CHID/pull/59] describing architectural issues in more depth.
+- Refer to [VoodooI2C#485 issue](https://github.com/VoodooI2C/VoodooI2C/issues/485) for a basic explanation of VoodooI2C's IOKit matching behavior.
+- Refer to [ASUS-ZenBook-Duo-14-UX481-Hackintosh#12 issue](https://github.com/Qonfused/ASUS-ZenBook-Duo-14-UX481-Hackintosh/issues/12) in regards to the Info.plist changes alongside GPIO pinning (changes are to match drivers to device-specific product ids rather than device names).
