@@ -58,8 +58,8 @@ BIOS Configuration:
 </table>
 
 Some notable BIOS options are missing or are left enabled, requiring the following quirks (under `Kernel > Quirks` in the config.plist):
-- **VT-d**: instead enable `DisableIoMapper` (Under `Kernel > Quirks`).
-- **CFG Lock**: instead enable `AppleXcpmCfgLock` (under.
+- **VT-d**: instead enable **DisableIoMapper** (Under `Kernel > Quirks`).
+- **CFG Lock**: instead enable **AppleXcpmCfgLock** (under.
 
 You can check the current BIOS version by booting into BIOS and navigating to `Advanced > ASUS EZ Flash 3 Utility`:
 ![image](https://user-images.githubusercontent.com/32466081/212449614-d15a3b05-54b3-4725-a7a2-78c1319c35b6.png)
