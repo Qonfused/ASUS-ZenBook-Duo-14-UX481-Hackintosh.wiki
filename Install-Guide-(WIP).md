@@ -1,4 +1,4 @@
-> TODO
+> TODO: Specify changes made that stray from the [Dortania Guide](https://dortania.github.io/OpenCore-Install-Guide/config-laptop.plist/coffee-lake-plus.html#intel-bios-settings) for Coffee/Comet-Lake laptops.
 
 BIOS Configuration:
 
