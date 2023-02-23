@@ -118,8 +118,8 @@ In the case of the trackpad device in our example, we use the `ProductId` key un
 [-] 307  | <key>Transport</key>
 [-] 308  | <string>I2C</string>
 [+] 307  | <key>ProductID</key>
-[+] 308  | <integer>12545</integer>
-<!-- VID=3101       ^^^^^ (base 10 form)
+[+] 308  | <integer>12558</integer>
+<!-- VID=310E       ^^^^^ (base 10 form)
 309      | <\dict> -->
 ```
 
